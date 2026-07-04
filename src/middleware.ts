@@ -6,7 +6,13 @@ import { eq } from "drizzle-orm";
 import { getToken } from "next-auth/jwt";
 
 export async function middleware(req: NextRequest) {
-  const token = await getToken({ req, secret: process.env.AUTH_SECRET });
+  const cookieName = process.env.NODE_ENV === "production" ? "__Secure-authjs.session-token" : "authjs.session-token";
+  const token = await getToken({
+    req,
+    secret: process.env.AUTH_SECRET,
+    cookieName: cookieName,
+    salt: cookieName
+  });
 
   let isLoggedIn = false;
   let role: string | undefined = undefined;
@@ -37,10 +43,10 @@ export async function middleware(req: NextRequest) {
 
   const { nextUrl } = req;
   const isApiAuthRoute = nextUrl.pathname.startsWith("/api/auth");
-  
-  const isAuthRoute = 
-    nextUrl.pathname === "/login" || 
-    nextUrl.pathname === "/signup" || 
+
+  const isAuthRoute =
+    nextUrl.pathname === "/login" ||
+    nextUrl.pathname === "/signup" ||
     nextUrl.pathname.startsWith("/verify");
 
   if (isApiAuthRoute) {
@@ -56,8 +62,8 @@ export async function middleware(req: NextRequest) {
 
   // Route protection rules:
   // Full post detail pages (e.g., `/posts/[slug]`), "My Posts" dashboard, profiles, and admin pages are gated.
-  const isGated = 
-    nextUrl.pathname.startsWith("/posts/") || 
+  const isGated =
+    nextUrl.pathname.startsWith("/posts/") ||
     nextUrl.pathname.startsWith("/my-posts") ||
     nextUrl.pathname.startsWith("/profile") ||
     nextUrl.pathname.startsWith("/admin");
