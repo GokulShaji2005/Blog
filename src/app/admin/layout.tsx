@@ -14,7 +14,7 @@ export default function AdminLayout({
         <div className="p-6">
           <Link href="/" className="flex items-center gap-2 group mb-8">
             <span className="text-xl font-bold tracking-tight text-zinc-900">
-              Antigravity<span className="text-zinc-400">.</span>
+              Gravity<span className="text-zinc-400">.</span>
             </span>
           </Link>
           <div className="text-xs font-semibold tracking-widest uppercase text-zinc-400 mb-4 px-3">

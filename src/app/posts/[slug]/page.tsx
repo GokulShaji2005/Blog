@@ -1,14 +1,10 @@
 import React from "react";
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { db } from "@/db";
-import { posts, comments, likes } from "@/db/schema";
-import { eq, desc } from "drizzle-orm";
 import { Calendar, User, ArrowLeft, Eye } from "lucide-react";
-import { incrementViewCountAction } from "@/lib/actions/posts";
 import EngagementSection from "./EngagementSection";
 import type { Metadata } from "next";
-import { auth } from "@/auth";
+import { getMockPostById } from "@/lib/mock-posts";
 
 export async function generateMetadata({
   params,
@@ -16,10 +12,7 @@ export async function generateMetadata({
   params: Promise<{ slug: string }>;
 }): Promise<Metadata> {
   const { slug } = await params;
-  const post = await db.query.posts.findFirst({
-    where: eq(posts.slug, slug),
-    with: { author: true },
-  });
+  const post = await getMockPostById(slug);
 
   if (!post) {
     return { title: "Post Not Found" };
@@ -27,19 +20,19 @@ export async function generateMetadata({
 
   return {
     title: `${post.title} | Gravity Blog`,
-    description: post.content.substring(0, 160).replace(/<[^>]*>?/gm, ""), // Strip HTML
+    description: post.posts.substring(0, 160).replace(/<[^>]*>?/gm, ""),
     openGraph: {
       title: post.title,
-      description: post.content.substring(0, 160).replace(/<[^>]*>?/gm, ""),
+      description: post.posts.substring(0, 160).replace(/<[^>]*>?/gm, ""),
       type: "article",
-      publishedTime: post.createdAt.toISOString(),
-      authors: [post.author.name || "Anonymous"],
-      images: post.coverImage ? [post.coverImage] : [],
+      publishedTime: post.createdAt,
+      authors: [post.name || "Anonymous"],
+      images: post.image ? [post.image] : [],
     },
     twitter: {
       card: "summary_large_image",
       title: post.title,
-      images: post.coverImage ? [post.coverImage] : [],
+      images: post.image ? [post.image] : [],
     },
   };
 }
@@ -51,41 +44,11 @@ export default async function PostDetailPage({
 }) {
   const { slug } = await params;
 
-  // Query database for the post by slug
-  const post = await db.query.posts.findFirst({
-    where: eq(posts.slug, slug),
-    with: {
-      author: true,
-      categories: {
-        with: {
-          category: true,
-        },
-      },
-      comments: {
-        with: {
-          user: true,
-        },
-        orderBy: (comments, { desc }) => [desc(comments.createdAt)],
-      },
-      likes: true,
-    },
-  });
+  const post = await getMockPostById(slug);
 
   if (!post) {
     notFound();
   }
-
-  // Double check authorization: draft posts are only visible to authors or admins
-  // Note: Middleware handles basic auth protection, but we can secure drafts here
-  if (post.status === "draft") {
-    // If we want to allow drafts only to their author, we'll verify the session here.
-  }
-
-  // Increment view count asynchronously
-  incrementViewCountAction(post.id);
-
-  const session = await auth();
-  const currentUserId = session?.user?.id || null;
 
   const formatDate = (date: Date) => {
     return new Date(date).toLocaleDateString("en-US", {
@@ -118,14 +81,9 @@ export default async function PostDetailPage({
         <div className="space-y-8 mb-12">
           {/* Categories */}
           <div className="flex flex-wrap gap-2">
-            {post.categories.map(({ category }) => (
-              <span
-                key={category.slug}
-                className="text-xs font-semibold uppercase tracking-widest text-zinc-500"
-              >
-                {category.name}
-              </span>
-            ))}
+            <span className="text-xs font-semibold uppercase tracking-widest text-zinc-500">
+              Public Mock Post
+            </span>
           </div>
 
           <h1 className="text-4xl sm:text-5xl md:text-6xl font-bold tracking-tight text-zinc-900 leading-[1.15]">
@@ -136,10 +94,10 @@ export default async function PostDetailPage({
           <div className="flex flex-wrap items-center gap-6 text-zinc-500 text-sm font-medium border-b border-zinc-100 pb-8 pt-4">
             <div className="flex items-center gap-3">
               <div className="w-10 h-10 rounded-full bg-zinc-100 flex items-center justify-center text-zinc-600 font-bold border border-zinc-200">
-                {post.author.name ? post.author.name[0].toUpperCase() : "A"}
+                {post.name ? post.name[0].toUpperCase() : "A"}
               </div>
               <div>
-                <div className="text-zinc-900">{post.author.name || "Anonymous"}</div>
+                <div className="text-zinc-900">{post.name || "Anonymous"}</div>
                 <div className="text-zinc-400 font-normal text-xs">{formatDate(post.createdAt)}</div>
               </div>
             </div>
@@ -152,27 +110,27 @@ export default async function PostDetailPage({
         </div>
 
         {/* Cover Image */}
-        {post.coverImage && (
+        {post.image && (
           <div className="relative aspect-video rounded-xl overflow-hidden bg-zinc-50 border border-zinc-100 mb-16">
             {/* eslint-disable-next-line @next/next/no-img-element */}
-            <img src={post.coverImage} alt={post.title} className="w-full h-full object-cover" />
+            <img src={post.image} alt={post.title} className="w-full h-full object-cover" />
           </div>
         )}
 
         {/* Article Body */}
         <article className="prose prose-zinc prose-lg max-w-none mb-20 font-serif leading-relaxed text-zinc-800">
           <div
-            dangerouslySetInnerHTML={{ __html: post.content }}
+            dangerouslySetInnerHTML={{ __html: post.posts.replace(/\n/g, "<br />") }}
           />
         </article>
 
         {/* Engagement Section: Likes and Comments */}
         <EngagementSection
           postId={post.id}
-          postSlug={post.slug}
-          initialLikes={post.likes}
-          initialComments={post.comments}
-          currentUserId={currentUserId}
+          postSlug={post.id}
+          initialLikes={[]}
+          initialComments={[]}
+          currentUserId={null}
         />
       </main>
     </div>

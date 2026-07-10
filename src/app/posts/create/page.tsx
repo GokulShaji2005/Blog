@@ -23,7 +23,7 @@ export default async function CreatePostPage() {
           </Link>
           <div className="flex items-center gap-2">
             <span className="text-xl font-bold tracking-tight text-zinc-900">
-              Antigravity<span className="text-zinc-400">.</span>
+              Gravity<span className="text-zinc-400">.</span>
             </span>
           </div>
         </div>

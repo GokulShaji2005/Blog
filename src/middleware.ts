@@ -61,9 +61,8 @@ export async function middleware(req: NextRequest) {
   }
 
   // Route protection rules:
-  // Full post detail pages (e.g., `/posts/[slug]`), "My Posts" dashboard, profiles, and admin pages are gated.
+  // "My Posts" dashboard, profiles, and admin pages are gated.
   const isGated =
-    nextUrl.pathname.startsWith("/posts/") ||
     nextUrl.pathname.startsWith("/my-posts") ||
     nextUrl.pathname.startsWith("/profile") ||
     nextUrl.pathname.startsWith("/admin");

@@ -1,73 +1,36 @@
 import React from "react";
 import Link from "next/link";
-import { auth } from "@/auth";
-import { db } from "@/db";
-import { posts, categories, postCategoriesLink } from "@/db/schema";
-import { eq, and, or, ilike, inArray } from "drizzle-orm";
 import { logoutAction } from "@/lib/actions/auth";
-import { Calendar, User, ArrowRight, BookOpen, LogIn, LayoutDashboard } from "lucide-react";
+import { ArrowRight, BookOpen } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { SearchAndFilter, PaginationControls } from "./SearchAndFilter";
+import { getMockPosts } from "@/lib/mock-posts";
 
 export default async function Home({
   searchParams,
 }: {
-  searchParams: Promise<{ q?: string; category?: string; page?: string }>;
+  searchParams: Promise<{ q?: string; page?: string }>;
 }) {
-  const session = await auth();
-  const isLoggedIn = !!session?.user;
+  const session = null;
+  const isLoggedIn = false;
 
-  const { q, category, page } = await searchParams;
+  const { q, page } = await searchParams;
 
-  const conditions = [eq(posts.status, "published")];
-
-  if (q) {
-    conditions.push(
-      or(ilike(posts.title, `%${q}%`), ilike(posts.content, `%${q}%`)) as any
-    );
-  }
-
-  if (category) {
-    const cat = await db.query.categories.findFirst({
-      where: eq(categories.slug, category),
-    });
-    if (cat) {
-      const links = await db.query.postCategoriesLink.findMany({
-        where: eq(postCategoriesLink.categoryId, cat.id),
-      });
-      const postIds = links.map((l) => l.postId);
-      if (postIds.length > 0) {
-        conditions.push(inArray(posts.id, postIds));
-      } else {
-        conditions.push(eq(posts.id, "00000000-0000-0000-0000-000000000000")); // No match
-      }
-    } else {
-      conditions.push(eq(posts.id, "00000000-0000-0000-0000-000000000000")); // Category not found
-    }
-  }
+  const mockPosts = await getMockPosts();
 
   const currentPage = parseInt(page || "1", 10);
   const perPage = 9;
   const offset = (currentPage - 1) * perPage;
 
-  // Fetch all categories for filter
-  const allCategories = await db.query.categories.findMany();
-
-  // Query published posts
-  const publishedPosts = await db.query.posts.findMany({
-    where: and(...conditions),
-    limit: perPage,
-    offset,
-    orderBy: (posts, { desc }) => [desc(posts.createdAt)],
-    with: {
-      author: true,
-      categories: {
-        with: {
-          category: true,
-        },
-      },
-    },
+  const filteredPosts = mockPosts.filter((post) => {
+    if (!q) return true;
+    const query = q.toLowerCase();
+    return [post.title, post.posts, post.name].some((value) =>
+      value.toLowerCase().includes(query)
+    );
   });
+
+  const paginatedPosts = filteredPosts.slice(offset, offset + perPage);
 
   const formatDate = (date: Date) => {
     return new Date(date).toLocaleDateString("en-US", {
@@ -77,14 +40,10 @@ export default async function Home({
     });
   };
 
-  // Get total count for pagination
-  const { sql } = await import("drizzle-orm");
-  const [{ count }] = await db
-    .select({ count: sql<number>`count(*)` })
-    .from(posts)
-    .where(and(...conditions));
-
-  const totalPages = Math.ceil(count / perPage);
+  const getPostPreview = (content: string) => {
+    return content.replace(/<[^>]*>?/gm, "").trim();
+  };
+  const totalPages = Math.max(1, Math.ceil(filteredPosts.length / perPage));
 
   return (
     <div className="min-h-screen bg-white text-zinc-900 selection:bg-zinc-900 selection:text-white pb-20 relative overflow-hidden">
@@ -140,7 +99,7 @@ export default async function Home({
           Writing that defies gravity.
         </h1>
         <p className="text-zinc-500 text-lg sm:text-xl max-w-2xl mx-auto mb-10 leading-relaxed font-light">
-          Dive deep into minimalist, distraction-free stories, research, and analysis on Science, Tech, and Finance.
+          Dive deep into minimalist, distraction-free stories, research, and analysis on Science, Tech, Finance, and places like Laos.
         </p>
         {!isLoggedIn && (
           <Link href="/signup">
@@ -155,32 +114,25 @@ export default async function Home({
       <main className="max-w-5xl mx-auto px-4 sm:px-6 lg:px-8 relative z-10">
 
 
-        <SearchAndFilter categories={allCategories} />
+        <SearchAndFilter categories={[]} />
 
-        {publishedPosts.length === 0 ? (
+        {paginatedPosts.length === 0 ? (
           <div className="text-center py-20 bg-zinc-50 border border-zinc-100 rounded-2xl">
-            <p className="text-zinc-500 text-lg font-light">No articles have been published yet.</p>
-            {isLoggedIn && (
-              <Link href="/posts/create" className="mt-4 inline-block">
-                <Button className="bg-white hover:bg-zinc-50 border border-zinc-200 text-zinc-900 font-medium px-6 py-2.5 rounded-full shadow-sm">
-                  Write the First Post
-                </Button>
-              </Link>
-            )}
+            <p className="text-zinc-500 text-lg font-light">No mock posts matched your search.</p>
           </div>
         ) : (
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-10">
-            {publishedPosts.map((post) => (
+            {paginatedPosts.map((post) => (
               <article
                 key={post.id}
                 className="group flex flex-col justify-between bg-white overflow-hidden transition-all duration-300"
               >
                 {/* Cover Image */}
                 <div className="relative aspect-[4/3] bg-zinc-100 overflow-hidden rounded-xl mb-5">
-                  {/* {post.coverImage ? (
+                  {post.image ? (
                     // eslint-disable-next-line @next/next/no-img-element
                     <img
-                      src={post.coverImage}
+                      src={post.image}
                       alt={post.title}
                       className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-700 ease-in-out"
                     />
@@ -188,7 +140,7 @@ export default async function Home({
                     <div className="w-full h-full flex items-center justify-center text-zinc-300">
                       <BookOpen className="w-8 h-8 opacity-50" />
                     </div>
-                  )} */}
+                  )}
                 </div>
 
                 {/* Content */}
@@ -196,23 +148,23 @@ export default async function Home({
                   <div className="space-y-3">
                     {/* Meta */}
                     <div className="flex items-center gap-3 text-zinc-500 text-xs font-medium uppercase tracking-wider">
-                      <span>{formatDate(post.createdAt)}</span>
-                      {post.categories.length > 0 && (
-                        <>
-                          <span>•</span>
-                          <span className="text-zinc-900">{post.categories[0].category.name}</span>
-                        </>
-                      )}
+                      <span>{formatDate(new Date(post.createdAt))}</span>
+                      <span>•</span>
+                      <span className="text-zinc-900">{post.name}</span>
                     </div>
 
                     <h3 className="font-semibold text-2xl text-zinc-900 group-hover:text-zinc-600 transition-colors leading-snug line-clamp-2">
                       {post.title}
                     </h3>
+
+                    <p className="text-sm text-zinc-500 leading-relaxed line-clamp-3">
+                      {getPostPreview(post.posts)}
+                    </p>
                   </div>
 
-                  {/* Read More Link (gates detail page behind login in middleware) */}
+                  {/* Read More Link */}
                   <Link
-                    href={`/posts/${post.slug}`}
+                    href={`/posts/${post.id}`}
                     className="inline-flex items-center gap-1.5 text-sm font-medium text-zinc-900 hover:text-zinc-500 mt-5 group/link transition-colors"
                   >
                     Read Article
