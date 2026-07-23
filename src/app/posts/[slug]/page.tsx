@@ -98,7 +98,7 @@ export default async function PostDetailPage({
               </div>
               <div>
                 <div className="text-zinc-900">{post.name || "Anonymous"}</div>
-                <div className="text-zinc-400 font-normal text-xs">{formatDate(post.createdAt)}</div>
+                <div className="text-zinc-400 font-normal text-xs">{formatDate(new Date(post.createdAt))}</div>
               </div>
             </div>
 

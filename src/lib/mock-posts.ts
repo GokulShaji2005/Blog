@@ -9,6 +9,7 @@ export interface MockPost {
   posts: string;
   title: string;
   image: string;
+  views: number;
 }
 
 export async function getMockPosts(): Promise<MockPost[]> {
@@ -20,7 +21,11 @@ export async function getMockPosts(): Promise<MockPost[]> {
     throw new Error(`Failed to load mock posts: ${response.status}`);
   }
 
-  return response.json();
+  const posts = await response.json();
+  return posts.map((post: any) => ({
+    ...post,
+    views: post.views ?? Math.floor(Math.random() * 450) + 50,
+  }));
 }
 
 export async function getMockPostById(id: string): Promise<MockPost | null> {
